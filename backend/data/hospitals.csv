@@ -1,0 +1,82 @@
+id,name,region,university,source_url,provenance
+snu,서울대학교병원,서울,서울대학교,https://www.snuh.org,curated_unverified
+snubh,분당서울대학교병원,경기,서울대학교,https://www.snubh.org,curated_unverified
+boramae,서울특별시보라매병원,서울,서울대학교 협력,https://www.brmh.org,curated_unverified
+severance,세브란스병원,서울,연세대학교,https://sev.severance.healthcare,curated_unverified
+gangnam-severance,강남세브란스병원,서울,연세대학교,https://gs.severance.healthcare,curated_unverified
+yongin-severance,용인세브란스병원,경기,연세대학교,https://yi.severance.healthcare,curated_unverified
+wonju-severance,원주세브란스기독병원,강원,연세대학교,https://www.ywmc.or.kr,curated_unverified
+korea-anam,고려대학교 안암병원,서울,고려대학교,https://anam.kumc.or.kr,curated_unverified
+korea-guro,고려대학교 구로병원,서울,고려대학교,https://guro.kumc.or.kr,curated_unverified
+korea-ansan,고려대학교 안산병원,경기,고려대학교,https://ansan.kumc.or.kr,curated_unverified
+samsung-seoul,삼성서울병원,서울,성균관대학교 협력,https://www.samsunghospital.com,curated_unverified
+kangbuk-samsung,강북삼성병원,서울,성균관대학교 협력,https://www.kbsmc.co.kr,curated_unverified
+samsung-changwon,삼성창원병원,경남,성균관대학교,https://smc.skku.edu,curated_unverified
+asan-seoul,서울아산병원,서울,울산대학교 협력,https://www.amc.seoul.kr,curated_unverified
+ulsan,울산대학교병원,울산,울산대학교,https://www.uuh.ulsan.kr,curated_unverified
+catholic-seoul,가톨릭대학교 서울성모병원,서울,가톨릭대학교,https://www.cmcseoul.or.kr,curated_unverified
+catholic-yeouido,가톨릭대학교 여의도성모병원,서울,가톨릭대학교,https://www.cmcsungmo.or.kr,curated_unverified
+catholic-uijeongbu,가톨릭대학교 의정부성모병원,경기,가톨릭대학교,https://www.cmcujb.or.kr,curated_unverified
+catholic-bucheon,가톨릭대학교 부천성모병원,경기,가톨릭대학교,https://www.cmcbucheon.or.kr,curated_unverified
+catholic-eunpyeong,가톨릭대학교 은평성모병원,서울,가톨릭대학교,https://www.cmcep.or.kr,curated_unverified
+catholic-stvincent,가톨릭대학교 성빈센트병원,경기,가톨릭대학교,https://www.cmcvincent.or.kr,curated_unverified
+catholic-incheon,가톨릭대학교 인천성모병원,인천,가톨릭대학교,https://www.cmcism.or.kr,curated_unverified
+catholic-daejeon,가톨릭대학교 대전성모병원,대전,가톨릭대학교,https://www.cmcdj.or.kr,curated_unverified
+hanyang-seoul,한양대학교병원,서울,한양대학교,https://www.hyumc.com,curated_unverified
+hanyang-guri,한양대학교구리병원,경기,한양대학교,https://guri.hyumc.com,curated_unverified
+kyunghee,경희대학교병원,서울,경희대학교,https://www.khuh.or.kr,curated_unverified
+kyunghee-gangdong,강동경희대학교병원,서울,경희대학교,https://www.khnmc.or.kr,curated_unverified
+chungang,중앙대학교병원,서울,중앙대학교,https://ch.cauhs.or.kr,curated_unverified
+chungang-gwangmyeong,중앙대학교광명병원,경기,중앙대학교,https://gh.cauhs.or.kr,curated_unverified
+ewha-mokdong,이대목동병원,서울,이화여자대학교,https://mokdong.eumc.ac.kr,curated_unverified
+ewha-seoul,이대서울병원,서울,이화여자대학교,https://seoul.eumc.ac.kr,curated_unverified
+konkuk,건국대학교병원,서울,건국대학교,https://www.kuh.ac.kr,curated_unverified
+konkuk-chungju,건국대학교충주병원,충북,건국대학교,https://www.kuh.co.kr,curated_unverified
+dongguk-ilsan,동국대학교일산병원,경기,동국대학교,https://www.dumc.or.kr,curated_unverified
+dongguk-gyeongju,동국대학교경주병원,경북,동국대학교,https://www.dumc.or.kr,curated_unverified
+ajou,아주대학교병원,경기,아주대학교,https://hosp.ajoumc.or.kr,curated_unverified
+inha,인하대학교병원,인천,인하대학교,https://www.inha.com,curated_unverified
+gachon-gil,가천대 길병원,인천,가천대학교,https://www.gilhospital.com,curated_unverified
+hallym-sacred,한림대학교성심병원,경기,한림대학교,https://hallym.hallym.or.kr,curated_unverified
+hallym-kangnam,한림대학교강남성심병원,서울,한림대학교,https://kangnam.hallym.or.kr,curated_unverified
+hallym-chuncheon,한림대학교춘천성심병원,강원,한림대학교,https://chuncheon.hallym.or.kr,curated_unverified
+hallym-dongtan,한림대학교동탄성심병원,경기,한림대학교,https://dongtan.hallym.or.kr,curated_unverified
+hallym-hangang,한림대학교한강성심병원,서울,한림대학교,https://hangang.hallym.or.kr,curated_unverified
+soonchunhyang-seoul,순천향대학교 서울병원,서울,순천향대학교,https://www.schmc.ac.kr,curated_unverified
+soonchunhyang-bucheon,순천향대학교 부천병원,경기,순천향대학교,https://www.schmc.ac.kr,curated_unverified
+soonchunhyang-cheonan,순천향대학교 천안병원,충남,순천향대학교,https://www.schmc.ac.kr,curated_unverified
+soonchunhyang-gumi,순천향대학교 구미병원,경북,순천향대학교,https://www.schmc.ac.kr,curated_unverified
+inje-ilsan,인제대학교 일산백병원,경기,인제대학교,https://www.paik.ac.kr,curated_unverified
+inje-sanggye,인제대학교 상계백병원,서울,인제대학교,https://www.paik.ac.kr,curated_unverified
+inje-busan,인제대학교 부산백병원,부산,인제대학교,https://www.paik.ac.kr,curated_unverified
+inje-haeundae,인제대학교 해운대백병원,부산,인제대학교,https://www.paik.ac.kr,curated_unverified
+eulji-nowon,노원을지대학교병원,서울,을지대학교,https://www.eulji.or.kr,curated_unverified
+eulji-uijeongbu,의정부을지대학교병원,경기,을지대학교,https://www.uemc.ac.kr,curated_unverified
+eulji-daejeon,대전을지대학교병원,대전,을지대학교,https://www.emc.ac.kr,curated_unverified
+cha-bundang,분당차병원,경기,차의과학대학교,https://bundang.chamc.co.kr,curated_unverified
+cha-gumi,구미차병원,경북,차의과학대학교,https://gumi.chamc.co.kr,curated_unverified
+gangwon,강원대학교병원,강원,강원대학교,https://www.knuh.or.kr,curated_unverified
+chungbuk,충북대학교병원,충북,충북대학교,https://www.cbnuh.or.kr,curated_unverified
+chungnam,충남대학교병원,대전,충남대학교,https://www.cnuh.co.kr,curated_unverified
+chungnam-sejong,세종충남대학교병원,세종,충남대학교,https://www.cnush.co.kr,curated_unverified
+konyang,건양대학교병원,대전,건양대학교,https://www.kyuh.ac.kr,curated_unverified
+dankook,단국대학교병원,충남,단국대학교,https://www.dkuh.co.kr,curated_unverified
+jeonbuk,전북대학교병원,전북,전북대학교,https://www.jbuh.co.kr,curated_unverified
+wonkwang,원광대학교병원,전북,원광대학교,https://www.wkuh.org,curated_unverified
+chonnam,전남대학교병원,광주,전남대학교,https://www.cnuh.com,curated_unverified
+chonnam-hwasun,화순전남대학교병원,전남,전남대학교,https://www.cnuhh.com,curated_unverified
+chonnam-bitgoeul,빛고을전남대학교병원,광주,전남대학교,https://www.cnubh.com,curated_unverified
+chosun,조선대학교병원,광주,조선대학교,https://hosp.chosun.ac.kr,curated_unverified
+kyungpook,경북대학교병원,대구,경북대학교,https://www.knuh.kr,curated_unverified
+kyungpook-chilgok,칠곡경북대학교병원,대구,경북대학교,https://www.knuch.kr,curated_unverified
+keimyung,계명대학교 동산병원,대구,계명대학교,https://dongsan.dsmc.or.kr,curated_unverified
+keimyung-daegu,계명대학교 대구동산병원,대구,계명대학교,https://daegu.dsmc.or.kr,curated_unverified
+yeungnam,영남대학교병원,대구,영남대학교,https://yumc.ac.kr,curated_unverified
+daegu-catholic,대구가톨릭대학교병원,대구,대구가톨릭대학교,https://www.dcmc.co.kr,curated_unverified
+pusan,부산대학교병원,부산,부산대학교,https://www.pnuh.or.kr,curated_unverified
+pusan-yangsan,양산부산대학교병원,경남,부산대학교,https://www.pnuyh.or.kr,curated_unverified
+donga,동아대학교병원,부산,동아대학교,https://www.damc.or.kr,curated_unverified
+kosin,고신대학교복음병원,부산,고신대학교,https://www.kosinmed.or.kr,curated_unverified
+gyeongsang,경상국립대학교병원,경남,경상국립대학교,https://www.gnuh.co.kr,curated_unverified
+gyeongsang-changwon,창원경상국립대학교병원,경남,경상국립대학교,https://www.gnuch.co.kr,curated_unverified
+jeju,제주대학교병원,제주,제주대학교,https://www.jejunuh.co.kr,curated_unverified
