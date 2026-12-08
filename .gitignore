@@ -8,3 +8,12 @@ local.properties
 __pycache__/
 .env
 .runtime/
+.env.*
+!.env.example
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
+.venv/

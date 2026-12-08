@@ -1,8 +1,15 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val productionApiUrl = providers.gradleProperty("productionApiUrl").orElse("https://api.invalid").get()
+require(productionApiUrl == "https://api.invalid" || runCatching {
+    val uri = URI(productionApiUrl)
+    uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null
+}.getOrDefault(false)) { "productionApiUrl must be an HTTPS base URL without credentials, query or fragment" }
 android {
     namespace = "kr.nurselounge"
     compileSdk = 36
@@ -12,7 +19,7 @@ android {
         targetSdk = 36
         versionCode = 3
         versionName = "0.1.2"
-        buildConfigField("String", "API_URL", "\"https://api.invalid\"")
+        buildConfigField("String", "API_URL", "\"${productionApiUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
     buildTypes {
         debug { buildConfigField("String", "API_URL", "\"http://10.0.2.2:8787\"") }

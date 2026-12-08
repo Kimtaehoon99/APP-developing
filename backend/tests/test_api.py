@@ -17,9 +17,9 @@ PNG = base64.b64encode(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.store = Store(Path(self.temp.name)/'test.db')
+        self.store = self.make_store(self.temp.name)
         self.store.import_hospitals(Path(__file__).resolve().parents[1]/'data'/'hospitals.csv')
-        self.store.seed_demo()
+        Store.seed_demo(self.store)
         self.server = create_server(self.store,port=0)
         self.thread = threading.Thread(target=self.server.serve_forever,daemon=True)
         self.thread.start()
@@ -27,10 +27,14 @@ class ApiTests(unittest.TestCase):
         self.student = self.login('student@example.test')['token']
         self.admin = self.login('admin@example.test')['token']
 
+    def make_store(self,temp):
+        return Store(Path(temp)/'test.db')
+
     def tearDown(self):
         self.server.shutdown()
         self.server.server_close()
         self.thread.join()
+        if hasattr(self.store,'close'): self.store.close()
         self.temp.cleanup()
 
     def call(self,path,method='GET',data=None,token='',expected=200):
@@ -101,6 +105,7 @@ class ApiTests(unittest.TestCase):
         with self.store.db() as db:
             db.execute('UPDATE verifications SET created=? WHERE id=?',(int(time.time())-8*86400,vid))
             db.execute("UPDATE users SET verified_until=1 WHERE email='nurse@example.test'")
+        if hasattr(self.store,'next_cleanup'): self.store.next_cleanup=0
         self.assertEqual(self.call('/me',token=token)['verifications'][0]['status'],'expired')
         self.call('/posts',token=self.nurse,expected=403)
         self.assertEqual(self.call('/me',token=self.nurse)['user']['status'],'pending')
@@ -125,7 +130,7 @@ class ApiTests(unittest.TestCase):
         with self.store.db() as db:
             hashed=password_hash('SecureTest!2026')
             for i,salary in enumerate([6000,7000]):
-                uid=db.execute("INSERT INTO users(email,nickname,password,role,status,verified_until,created) VALUES(?,?,?,'nurse','verified',?,?)",(f'colleague{i}@example.test','동료',hashed,int(time.time())+86400,int(time.time()))).lastrowid
+                uid=db.execute("INSERT INTO users(email,nickname,password,role,status,verified_until,created) VALUES(?,?,?,'nurse','verified',?,?) RETURNING id",(f'colleague{i}@example.test','동료',hashed,int(time.time())+86400,int(time.time()))).fetchone()['id']
                 db.execute('INSERT INTO reviews(author,hospital_id,rating,body,experience,salary_year,annual_salary,salary_basis,created) VALUES(?,?,?,?,?,?,?,?,?)',(uid,'snu',4,'실제 테스트용 리뷰',3,time.gmtime().tm_year,salary,'total',int(time.time())))
         grouped=self.call('/hospitals/snu/reviews',token=self.student)['salaries']
         self.assertEqual(len(grouped),1)
@@ -207,6 +212,19 @@ class ApiTests(unittest.TestCase):
         conn=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=10)
         conn.request('POST','/auth/login',b'{',{'Content-Type':'application/json'})
         response=conn.getresponse();self.assertEqual(response.status,400);response.read();conn.close()
+
+    def test_feed_cursor_has_no_duplicate_posts(self):
+        with self.store.db() as db:
+            uid=db.execute("SELECT id FROM users WHERE email='nurse@example.test'").fetchone()[0]
+            db.executemany("INSERT INTO posts(author,board,title,body,status,created) VALUES(?,'career','페이지 테스트','테스트용 페이지 내용입니다.','published',?)",[(uid,int(time.time())) for _ in range(105)])
+        first=self.call('/posts?board=career',token=self.student)
+        self.assertEqual(len(first['posts']),100)
+        cursor=first['next_before']
+        self.assertIsNotNone(cursor)
+        second=self.call(f'/posts?board=career&before={cursor}',token=self.student)
+        self.assertTrue(second['posts'])
+        self.assertFalse({p['id'] for p in first['posts']} & {p['id'] for p in second['posts']})
+        self.call('/posts?before=invalid',token=self.student,expected=400)
 
     def test_paid_placements_audience_expiry_and_aggregate_clicks(self):
         data={'kind':'job','audience':'nurse','sponsor':'테스트 병원','title':'경력 간호사 채용 안내','body':'테스트용 공고이며 실제 채용이 아닙니다.','url':'https://example.org/jobs','fee':100000,'days':30}

@@ -130,3 +130,11 @@ Cloud APK와 개발 PC APK의 서명이 다르면 덮어쓰기 설치가 불가�
 
 매번 ZIP을 받는 대신 같은 Android Studio 프로젝트에서 Git Pull 후 Run하는 방식을 사용합니다.
 `main` 브랜치에 코드가 게시되어 있으며, 처음 연결과 이후 업데이트 절차는 [개발 동기화 안내](docs/WORKFLOW.md)를 확인하세요.
+
+## DAU 1,000 목표 운영 서버 구성
+
+기존 SQLite 에뮬레이터 서버를 유지하면서 `backend/production`에 FastAPI/Uvicorn + pooled PostgreSQL + 비공개 GCS 인증자료 저장을 추가했습니다.
+로컬 Docker 전체 구성은 `compose.yaml`, 서울 리전 Cloud Run/Cloud SQL/GCS 구성은 `infra/gcp`에 있습니다.
+**계정과 비용 승인이 없어 실제 유료 클라우드 서버는 아직 생성하지 않았습니다.**
+[배포·예산·백업 안내](docs/DEPLOYMENT.md)와 [검증 결과/한계](docs/validation/README.md)를 먼저 확인하세요.
+debug 테스트 주소는 `http://10.0.2.2:8787` 그대로이며, 운영 release 주소는 `-PproductionApiUrl=https://...`로 별도 지정합니다.

@@ -88,6 +88,8 @@ def password_matches(password, stored):
 
 
 class Store:
+    integrity_errors = (sqlite3.IntegrityError,)
+
     def __init__(self, path):
         self.path = str(path)
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -108,6 +110,19 @@ class Store:
                 yield db
         finally:
             db.close()
+
+    def cleanup(self,db,now):
+        db.execute("UPDATE verifications SET evidence=NULL,status='expired',note='7일 보관기간 만료. 다시 신청해주세요' WHERE status='pending' AND created<?",(now-7*86400,))
+        db.execute('DELETE FROM sessions WHERE expires<=?',(now,))
+
+    def create_verification(self,db,user_id,organization,evidence,media_type,now):
+        return db.execute('INSERT INTO verifications(user_id,organization,evidence,media_type,created) VALUES(?,?,?,?,?) RETURNING id',(user_id,organization,evidence,media_type,now)).fetchone()['id']
+
+    def read_evidence(self,row):
+        return row['evidence']
+
+    def clear_evidence(self,db,vid):
+        db.execute('UPDATE verifications SET evidence=NULL WHERE id=?',(vid,))
 
     def import_hospitals(self, path):
         with open(path, encoding='utf-8-sig', newline='') as file:
@@ -160,16 +175,15 @@ class Store:
     def dispatch(self, method, path, query, data, token, ip):
         now = int(time.time())
         with self.db() as db:
-            # Evidence is retained only for a pending review, for at most 7 days.
-            db.execute("UPDATE verifications SET evidence=NULL,status='expired',note='7일 보관기간 만료. 다시 신청해주세요' WHERE status='pending' AND created<?", (now-7*86400,))
-            db.execute('DELETE FROM sessions WHERE expires<=?',(now,))
+            self.cleanup(db,now)
             if path=='/health' and method=='GET':
                 db.execute('SELECT 1').fetchone()
                 return {'status':'ok','service':'rn-lounge','schema':1}
             if path in ('/auth/register','/auth/login') and method=='POST':
-                self.rate_limit(ip+':auth')
+                self.rate_limit(ip+':auth',limit=120)
                 email = text_field(data,'email',3,254).lower()
                 require(re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email), '이메일 형식을 확인해주세요')
+                self.rate_limit('auth-account:'+email)
                 password = text_field(data,'password',10,128)
                 if path.endswith('register'):
                     role = data.get('role')
@@ -178,7 +192,7 @@ class Store:
                     require(data.get('consent') is True, '이용약관·개인정보 처리 동의가 필요합니다')
                     try:
                         db.execute('INSERT INTO users(email,nickname,password,role,created) VALUES(?,?,?,?,?)',(email,nickname,password_hash(password),role,now))
-                    except sqlite3.IntegrityError:
+                    except self.integrity_errors:
                         raise ApiError(409,'이미 사용 중인 이메일입니다')
                 row = db.execute('SELECT * FROM users WHERE email=?',(email,)).fetchone()
                 # Compute an equivalent hash even for unknown accounts.
@@ -211,10 +225,10 @@ class Store:
                 require(png or jpg,'증빙은 PNG/JPEG만 허용됩니다')
                 media_type = 'image/png' if png else 'image/jpeg'
                 try:
-                    cur = db.execute('INSERT INTO verifications(user_id,organization,evidence,media_type,created) VALUES(?,?,?,?,?)',(user['id'],organization,evidence,media_type,now))
-                except sqlite3.IntegrityError:
+                    vid = self.create_verification(db,user['id'],organization,evidence,media_type,now)
+                except self.integrity_errors:
                     raise ApiError(409,'검토 중인 인증 신청이 있습니다')
-                return {'id':cur.lastrowid,'status':'pending'}
+                return {'id':vid,'status':'pending'}
             if path.startswith('/admin/'):
                 user = self.user(db,token,admin=True)
                 if path=='/admin/placements' and method=='GET':
@@ -227,9 +241,10 @@ class Store:
                     url=text_field(data,'url',10,500); parsed=urlparse(url)
                     require(parsed.scheme=='https' and parsed.hostname and not parsed.username and not parsed.password,'외부 링크는 자격증명이 없는 HTTPS URL이어야 합니다')
                     days=int_field(data,'days',1,90); fee=int_field(data,'fee',0,100000000)
-                    cur=db.execute('INSERT INTO placements(kind,sponsor,title,body,url,audience,starts,ends,fee) VALUES(?,?,?,?,?,?,?,?,?)',(kind,sponsor,title,body,url,audience,now,now+days*86400,fee))
-                    db.execute('INSERT INTO audit(actor,action,target,created) VALUES(?,?,?,?)',(user['id'],'create_placement',cur.lastrowid,now))
-                    return {'id':cur.lastrowid}
+                    cur=db.execute('INSERT INTO placements(kind,sponsor,title,body,url,audience,starts,ends,fee) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id',(kind,sponsor,title,body,url,audience,now,now+days*86400,fee))
+                    placement_id=cur.fetchone()['id']
+                    db.execute('INSERT INTO audit(actor,action,target,created) VALUES(?,?,?,?)',(user['id'],'create_placement',placement_id,now))
+                    return {'id':placement_id}
                 match=re.fullmatch(r'/admin/placements/(\d+)',path)
                 if match and method=='DELETE':
                     db.execute('UPDATE placements SET active=0 WHERE id=?',(int(match[1]),))
@@ -249,10 +264,12 @@ class Store:
                     return {'verifications':[dict(r) for r in ver],'posts':[dict(r) for r in posts],'reports':enriched}
                 match = re.fullmatch(r'/admin/verifications/(\d+)/evidence',path)
                 if match and method=='GET':
-                    row = db.execute("SELECT evidence,media_type FROM verifications WHERE id=? AND status='pending'",(int(match[1]),)).fetchone()
-                    require(row and row['evidence'],'증빙이 없거나 보관기간이 만료되었습니다',404)
+                    row = db.execute("SELECT * FROM verifications WHERE id=? AND status='pending'",(int(match[1]),)).fetchone()
+                    require(row is not None,'증빙이 없거나 보관기간이 만료되었습니다',404)
+                    evidence = self.read_evidence(row)
+                    require(evidence,'증빙이 없거나 보관기간이 만료되었습니다',404)
                     db.execute('INSERT INTO audit(actor,action,target,created) VALUES(?,?,?,?)',(user['id'],'read_evidence',int(match[1]),now))
-                    return {'evidence':base64.b64encode(row['evidence']).decode(),'media_type':row['media_type']}
+                    return {'evidence':base64.b64encode(evidence).decode(),'media_type':row['media_type']}
                 match = re.fullmatch(r'/admin/verifications/(\d+)/decision',path)
                 if match and method=='POST':
                     decision = data.get('decision')
@@ -263,6 +280,7 @@ class Store:
                     note = text_field(data,'note',2,300)
                     require(row['user_id']!=user['id'],'본인의 인증을 승인할 수 없습니다',403)
                     require(decision!='approve' or db.execute("SELECT 1 FROM audit WHERE actor=? AND action='read_evidence' AND target=?",(user['id'],vid)).fetchone(),'증빙을 먼저 열어 검토해주세요',409)
+                    self.clear_evidence(db,vid)
                     db.execute('UPDATE verifications SET status=?,note=?,evidence=NULL WHERE id=?',('approved' if decision=='approve' else 'rejected',note,vid))
                     if decision=='approve':
                         db.execute("UPDATE users SET status='verified',verified_until=? WHERE id=?",(now+180*86400,row['user_id']))
@@ -312,31 +330,35 @@ class Store:
                 pid=int(match[1])
                 row=db.execute("SELECT url FROM placements WHERE id=? AND active=1 AND starts<=? AND ends>? AND audience IN ('all',?)",(pid,now,now,user['role'])).fetchone()
                 require(row is not None,'종료되었거나 접근할 수 없는 광고입니다',404)
-                db.execute("INSERT OR IGNORE INTO placement_events VALUES(?,?,'click',?)",(pid,user['id'],now//86400))
+                db.execute("INSERT INTO placement_events VALUES(?,?,'click',?) ON CONFLICT DO NOTHING",(pid,user['id'],now//86400))
                 return {'url':row['url']}
             if path=='/boards' and method=='GET':
                 return {'boards':[{'id':b,'name':n,'description':d} for b,n,d in BOARDS]}
             if path=='/posts' and method=='GET':
                 board = query.get('board',[''])[0]
                 search = query.get('q',[''])[0][:100]
+                before_text=query.get('before',[''])[0]
+                require(not before_text or before_text.isdigit(),'페이지 커서를 확인해주세요')
+                before=int(before_text) if before_text else 2**63-1
+                require(before<=2**63-1,'페이지 커서를 확인해주세요')
                 require(not board or board in dict((b,n) for b,n,_ in BOARDS),'게시판을 확인해주세요')
                 rows = db.execute('''SELECT p.id,p.author,p.board,p.title,p.body,p.status,p.created,u.nickname,u.role,
                   (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS comments,
                   (SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id) AS likes
                   FROM posts p JOIN users u ON p.author=u.id
                   WHERE (p.status='published' OR (p.author=? AND p.status IN ('pending','rejected')))
-                  AND (?='' OR p.board=?) AND (?='' OR p.title LIKE ? OR p.body LIKE ?)
+                  AND p.id<? AND (?='' OR p.board=?) AND (?='' OR p.title LIKE ? OR p.body LIKE ?)
                   AND p.author NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) ORDER BY p.id DESC LIMIT 100''',
-                  (user['id'],board,board,search,'%'+search+'%','%'+search+'%',user['id'])).fetchall()
-                return {'posts':[dict(r) for r in rows]}
+                  (user['id'],before,board,board,search,'%'+search+'%','%'+search+'%',user['id'])).fetchall()
+                return {'posts':[dict(r) for r in rows],'next_before':rows[-1]['id'] if len(rows)==100 else None}
             if path=='/posts' and method=='POST':
                 board = data.get('board')
                 require(board in {b for b,_,_ in BOARDS},'게시판을 확인해주세요')
                 title, body = text_field(data,'title',2,100), text_field(data,'body',5,5000)
                 require(data.get('privacy_ack') is True,'환자·동료의 식별정보를 제외했는지 확인해주세요')
                 status = 'pending' if board=='bullying' else 'published'
-                cur = db.execute('INSERT INTO posts(author,board,title,body,status,created) VALUES(?,?,?,?,?,?)',(user['id'],board,title,body,status,now))
-                return {'id':cur.lastrowid,'status':status}
+                cur = db.execute('INSERT INTO posts(author,board,title,body,status,created) VALUES(?,?,?,?,?,?) RETURNING id',(user['id'],board,title,body,status,now))
+                return {'id':cur.fetchone()['id'],'status':status}
             match = re.fullmatch(r'/posts/(\d+)(/comments|/like)?',path)
             if match:
                 pid, part = int(match[1]), match[2]
@@ -346,8 +368,8 @@ class Store:
                     return {'comments':[dict(r) for r in rows]}
                 if part=='/comments' and method=='POST':
                     require(post['status']=='published','공개된 글에만 댓글을 쓸 수 있습니다',403)
-                    cur = db.execute('INSERT INTO comments(post_id,author,body,created) VALUES(?,?,?,?)',(pid,user['id'],text_field(data,'body',1,1000),now))
-                    return {'id':cur.lastrowid}
+                    cur = db.execute('INSERT INTO comments(post_id,author,body,created) VALUES(?,?,?,?) RETURNING id',(pid,user['id'],text_field(data,'body',1,1000),now))
+                    return {'id':cur.fetchone()['id']}
                 if part=='/like' and method=='POST':
                     require(post['status']=='published','공개된 글만 추천할 수 있습니다',403)
                     exists = db.execute('SELECT 1 FROM likes WHERE user_id=? AND post_id=?',(user['id'],pid)).fetchone()
@@ -379,15 +401,15 @@ class Store:
                     require(basis in ('base','total'),'기본급/총수령 기준을 선택해주세요')
                     body = text_field(data,'body',10,3000)
                     try:
-                        cur = db.execute('INSERT INTO reviews(author,hospital_id,rating,body,experience,salary_year,annual_salary,salary_basis,created) VALUES(?,?,?,?,?,?,?,?,?)',(user['id'],hid,rating,body,experience,year,salary,basis,now))
-                    except sqlite3.IntegrityError:
+                        cur = db.execute('INSERT INTO reviews(author,hospital_id,rating,body,experience,salary_year,annual_salary,salary_basis,created) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id',(user['id'],hid,rating,body,experience,year,salary,basis,now))
+                    except self.integrity_errors:
                         raise ApiError(409,'병원별로 같은 기준연도 리뷰는 한 번만 작성할 수 있습니다')
-                    return {'id':cur.lastrowid}
+                    return {'id':cur.fetchone()['id']}
                 if method=='GET':
                     rows = db.execute('SELECT id,author,rating,body,experience,salary_year,created FROM reviews WHERE hospital_id=? AND author NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) ORDER BY id DESC LIMIT 100',(hid,user['id'])).fetchall()
                     # No raw salary, author identity, or nickname is exposed on hospital reviews.
                     reviews = [dict({k:r[k] for k in ('id','rating','body','experience','salary_year','created')},is_mine=r['author']==user['id']) for r in rows]
-                    stats = db.execute('SELECT experience,salary_year,salary_basis,COUNT(*) AS samples,ROUND(AVG(annual_salary)) AS average,MIN(annual_salary) AS low,MAX(annual_salary) AS high FROM reviews WHERE hospital_id=? GROUP BY experience,salary_year,salary_basis HAVING COUNT(*)>=? ORDER BY salary_year DESC,experience',(hid,MIN_SALARY_SAMPLES)).fetchall()
+                    stats = db.execute('SELECT experience,salary_year,salary_basis,COUNT(*) AS samples,CAST(ROUND(AVG(annual_salary)) AS INTEGER) AS average,MIN(annual_salary) AS low,MAX(annual_salary) AS high FROM reviews WHERE hospital_id=? GROUP BY experience,salary_year,salary_basis HAVING COUNT(*)>=? ORDER BY salary_year DESC,experience',(hid,MIN_SALARY_SAMPLES)).fetchall()
                     return {'reviews':reviews,'salaries':[dict(r) for r in stats],'salary_notice':'자가보고·세전·만원/년. 동일 연차·연도·급여기준 3건 이상부터 공개. 실제 급여를 보장하지 않습니다.'}
             match = re.fullmatch(r'/reviews/(\d+)(/block-author)?',path)
             if match:
@@ -395,7 +417,7 @@ class Store:
                 require(row is not None,'리뷰를 찾을 수 없습니다',404)
                 if match[2] and method=='POST':
                     require(row['author']!=user['id'],'자신은 차단할 수 없습니다')
-                    db.execute('INSERT OR IGNORE INTO blocks VALUES(?,?)',(user['id'],row['author']))
+                    db.execute('INSERT INTO blocks VALUES(?,?) ON CONFLICT DO NOTHING',(user['id'],row['author']))
                     return {'ok':True}
                 if not match[2] and method=='DELETE':
                     require(row['author']==user['id'] or user['role']=='admin','작성자만 삭제할 수 있습니다',403)
@@ -414,17 +436,19 @@ class Store:
                     require(db.execute('SELECT 1 FROM reviews WHERE id=?',(target_id,)).fetchone(),'대상을 찾을 수 없습니다',404)
                 try:
                     db.execute('INSERT INTO reports(reporter,target_type,target_id,reason,created) VALUES(?,?,?,?,?)',(user['id'],target_type,target_id,text_field(data,'reason',3,500),now))
-                except sqlite3.IntegrityError:
+                except self.integrity_errors:
                     raise ApiError(409,'이미 신고한 콘텐츠입니다')
                 return {'ok':True}
             if path=='/blocks' and method=='POST':
                 blocked_id = int_field(data,'user_id',1,2**31-1)
                 require(blocked_id!=user['id'],'자신은 차단할 수 없습니다')
                 require(db.execute('SELECT 1 FROM users WHERE id=?',(blocked_id,)).fetchone(),'이용자를 찾을 수 없습니다',404)
-                db.execute('INSERT OR IGNORE INTO blocks VALUES(?,?)',(user['id'],blocked_id))
+                db.execute('INSERT INTO blocks VALUES(?,?) ON CONFLICT DO NOTHING',(user['id'],blocked_id))
                 return {'ok':True}
             if path=='/account' and method=='DELETE':
                 uid = user['id']
+                for evidence_row in db.execute('SELECT id FROM verifications WHERE user_id=?',(uid,)).fetchall():
+                    self.clear_evidence(db,evidence_row['id'])
                 # Transactional erasure; aggregate salaries are recomputed from remaining reviews.
                 db.execute('DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author=?) OR author=?',(uid,uid))
                 db.execute('DELETE FROM likes WHERE post_id IN (SELECT id FROM posts WHERE author=?) OR user_id=?',(uid,uid))
@@ -441,14 +465,14 @@ class Store:
         """Explicit local development data only. Never called by normal startup."""
         now = int(time.time())
         with self.db() as db:
-            db.execute("INSERT OR REPLACE INTO settings VALUES('demo','1')")
+            db.execute("INSERT INTO settings VALUES('demo','1') ON CONFLICT(key) DO UPDATE SET value=excluded.value")
             for email,nick,role,status in [('student@example.test','실습중인별','student','verified'),('nurse@example.test','차분한오프','nurse','verified'),('admin@example.test','라운지운영팀','admin','verified')]:
-                db.execute('INSERT OR IGNORE INTO users(email,nickname,password,role,status,created) VALUES(?,?,?,?,?,?)',(email,nick,password_hash('DemoOnly!2026'),role,status,now))
+                db.execute('INSERT INTO users(email,nickname,password,role,status,created) VALUES(?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING',(email,nick,password_hash('DemoOnly!2026'),role,status,now))
             db.execute("UPDATE users SET verified_until=? WHERE email IN ('student@example.test','nurse@example.test','admin@example.test')",(now+180*86400,))
             uid = db.execute("SELECT id FROM users WHERE email='nurse@example.test'").fetchone()[0]
             if not db.execute('SELECT 1 FROM posts').fetchone():
                 for board,title,body in [('career','[예시] 신규 간호사 면접, 어떻게 준비하셨나요?','개발용 예시 게시글입니다. 실제 취업 경험이나 조언이 아닙니다.'),('stories','[예시] 나만의 취업 준비 기록을 남겨보세요','이곳에 전형과 준비 과정을 공유할 수 있습니다. 실제 후기가 아닌 안내용 데이터입니다.'),('newgrad','[예시] 첫 출근을 앞둔 동료에게 한마디','서로를 존중하고 환자와 동료의 개인정보는 작성하지 말아주세요.')]:
-                    db.execute('INSERT INTO posts(author,board,title,body,status,created) VALUES(?,?,?,?,?,?)',(uid,board,title,body,'published',now))
+                    db.execute('INSERT INTO posts(author,board,title,body,status,created) VALUES(?,?,?,?,?,?) RETURNING id',(uid,board,title,body,'published',now))
 
 
 class Handler(BaseHTTPRequestHandler):

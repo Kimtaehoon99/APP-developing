@@ -1,0 +1,9 @@
+**/__pycache__
+**/*.db
+**/*.db-*
+.env*
+.runtime
+.venv
+tests
+loadtest
+production/test_*.py

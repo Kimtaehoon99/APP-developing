@@ -1,0 +1,44 @@
+# LOCAL development only. Cloud deployment uses managed DB and private GCS.
+services:
+  db:
+    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    environment:
+      POSTGRES_DB: rn_lounge
+      POSTGRES_USER: rn_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env}
+    ports: ["127.0.0.1:${POSTGRES_PORT:-55432}:5432"]
+    volumes: ["rn-postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rn_owner -d rn_lounge"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build: ./backend
+    image: rn-lounge-api:local
+    command: ["python", "-m", "production.bootstrap_roles"]
+    environment:
+      DATABASE_URL: postgresql://rn_owner:${POSTGRES_PASSWORD}@db:5432/rn_lounge
+      APP_DATABASE_URL: postgresql://rn_app:${POSTGRES_PASSWORD}@db:5432/rn_lounge
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    build: ./backend
+    image: rn-lounge-api:local
+    environment:
+      DATABASE_URL: postgresql://rn_app:${POSTGRES_PASSWORD}@db:5432/rn_lounge
+      APP_ENV: development
+      EVIDENCE_DIR: /var/lib/rn/evidence
+      PORT: "8787"
+    ports: ["127.0.0.1:8787:8787"]
+    volumes: ["rn-evidence:/var/lib/rn/evidence"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health',timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  rn-postgres:
+  rn-evidence:

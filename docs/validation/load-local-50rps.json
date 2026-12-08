@@ -1,0 +1,16 @@
+{
+  "environment": "local Uvicorn + Docker PostgreSQL 16; NOT a cloud capacity guarantee",
+  "synthetic_users": 1000,
+  "synthetic_posts": 10000,
+  "warmup_excluded": true,
+  "workload": "60% post list,20% hospital list,15% salary/reviews,5% create post; no login or image upload load",
+  "target_rps": 50,
+  "duration_seconds": 30,
+  "requests": 1500,
+  "failures": 0,
+  "error_rate": 0.0,
+  "achieved_rps": 50.02,
+  "p50_ms": 5.36,
+  "p95_ms": 12.85,
+  "p99_ms": 16.22
+}

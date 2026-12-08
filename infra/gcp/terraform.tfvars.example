@@ -1,0 +1,13 @@
+# Planning template only. Do not apply until account, current prices and spend are approved.
+project_id = "YOUR_PROJECT_ID"
+region = "asia-northeast3"
+alert_email = "YOUR_OPERATOR_EMAIL"
+billing_account = "YOUR_BILLING_ACCOUNT_ID"
+budget_amount = 200000
+budget_currency = "KRW" # Must match your billing account's currency; this is only an alert.
+high_availability = false
+warm_instances = 0
+# Stage 1: provision paid infrastructure only AFTER reviewing terraform plan and cost.
+deploy_jobs = false
+deploy_app = false
+image = ""
